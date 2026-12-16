@@ -18,7 +18,7 @@ Isso cria os CSV em `dados/modelo/`. (Para atualizar os dados com a Anatel, rode
 ## 1. Importar as tabelas (Power Query)
 
 1. Abra o Power BI Desktop e escolha **Página Inicial > Transformar dados** (abre o Editor do Power Query).
-2. Crie o parâmetro: **Gerenciar Parâmetros > Novo Parâmetro**. Nome `PastaModelo`, tipo `Texto`, valor com o caminho completo da pasta `dados\modelo\`, **terminando com `\`**. Exemplo: `C:\Users\voce\PROJETOS\banda-capixaba-powerbi\dados\modelo\`.
+2. Crie o parâmetro: **Gerenciar Parâmetros > Novo Parâmetro**. Nome `PastaModelo`, tipo `Texto`, valor com o caminho completo da pasta `dados\modelo\`, **terminando com `\`**. Exemplo: `C:\Users\voce\PROJETOS\fibrabi-banda-larga-powerbi\dados\modelo\`.
 3. Para cada arquivo de `powerbi/consultas/*.pq` (menos `parametros.pq`): **Nova Fonte > Consulta em Branco > Editor Avançado**, apague o conteúdo, cole o texto do arquivo e clique em **Concluído**. Renomeie a consulta com o nome do arquivo (por exemplo `fato_acessos`).
 4. Confira se todas as 8 consultas carregam sem erro e clique em **Fechar e Aplicar**.
 
