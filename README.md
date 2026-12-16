@@ -1,8 +1,10 @@
-# Painel de banda larga fixa no Espírito Santo (Power BI + Python)
+# Banda Capixaba
+
+**Painel de banda larga fixa no Espírito Santo (Power BI + Python)**
 
 Análise de **dados abertos da Anatel** sobre acessos de banda larga fixa no Espírito Santo, cobrindo o ciclo completo de BI: obtenção e limpeza dos dados em Python, **modelo em estrela**, consultas em **Power Query (M)**, medidas em **DAX** e um painel de três páginas.
 
-[![CI](https://github.com/LucasPaton/painel-powerbi-dados-publicos/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasPaton/painel-powerbi-dados-publicos/actions/workflows/ci.yml)
+[![CI](https://github.com/LucasPaton/banda-capixaba-powerbi/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasPaton/banda-capixaba-powerbi/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Power BI](https://img.shields.io/badge/Power%20BI-DAX%20%2B%20M-F2C811?logo=powerbi&logoColor=black)
 ![pandas](https://img.shields.io/badge/pandas-3.x-150458?logo=pandas&logoColor=white)
@@ -74,8 +76,8 @@ erDiagram
 Requisitos: Python 3.12.
 
 ```bash
-git clone https://github.com/LucasPaton/painel-powerbi-dados-publicos.git
-cd painel-powerbi-dados-publicos
+git clone https://github.com/LucasPaton/banda-capixaba-powerbi.git
+cd banda-capixaba-powerbi
 python -m venv .venv && .venv\Scripts\activate      # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 
