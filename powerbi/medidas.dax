@@ -1,0 +1,188 @@
+// =============================================================================
+// Medidas DAX - Banda larga fixa no Espírito Santo (dados abertos da Anatel)
+// =============================================================================
+// Como usar: crie uma tabela de medidas (Inserir dados > "_Medidas") e crie cada
+// medida abaixo com "Nova medida", colando o bloco inteiro.
+//
+// IDEIA CENTRAL: "acessos" é um ESTOQUE (quantos acessos existem no mês), não um fluxo.
+// Somar janeiro + fevereiro + ... daria um número sem sentido. Por isso a medida base
+// [Acessos] sempre olha para o ÚLTIMO MÊS do contexto: em um gráfico por mês ela mostra
+// cada mês; em um cartão com o filtro "2026", ela mostra a base de dezembro (ou do
+// último mês disponível).
+//
+// Tabelas usadas: fato_acessos, fato_brasil_uf, dim_calendario, dim_municipio,
+// dim_empresa, dim_tecnologia, dim_faixa_velocidade, dim_perfil.
+// =============================================================================
+
+
+// ------------------------------- 1. BASE -------------------------------------
+
+// Formato: número inteiro, separador de milhar.
+Acessos =
+VAR UltimoMes = MAX ( dim_calendario[data_mes] )
+RETURN
+    CALCULATE (
+        SUM ( fato_acessos[acessos] ),
+        dim_calendario[data_mes] = UltimoMes
+    )
+
+// Texto para mostrar no cartão: qual mês os números representam. Ex.: "10/2026".
+Mês de Referência =
+FORMAT ( MAX ( dim_calendario[data_mes] ), "MM/YYYY" )
+
+// Quantas prestadoras informaram acessos no mês. Usada para detectar mês incompleto.
+Empresas Informantes =
+VAR UltimoMes = MAX ( dim_calendario[data_mes] )
+RETURN
+    CALCULATE (
+        DISTINCTCOUNT ( fato_acessos[cnpj] ),
+        dim_calendario[data_mes] = UltimoMes
+    )
+
+Empresas Informantes Mês Anterior =
+CALCULATE ( [Empresas Informantes], DATEADD ( dim_calendario[data], -1, MONTH ) )
+
+// A Anatel publica o último mês antes de todas as prestadoras enviarem seus dados.
+// Coloque esta medida em um cartão pequeno: ela avisa quando o mês parece incompleto.
+Alerta Mês Incompleto =
+IF (
+    [Empresas Informantes] < [Empresas Informantes Mês Anterior],
+    "Atenção: menos empresas informaram neste mês; o total pode estar incompleto.",
+    BLANK ()
+)
+
+
+// --------------------- 2. VARIAÇÕES (MÊS A MÊS E ANO A ANO) -------------------
+
+Acessos Mês Anterior =
+CALCULATE ( [Acessos], DATEADD ( dim_calendario[data], -1, MONTH ) )
+
+// Formato: porcentagem com 1 casa. DIVIDE evita erro quando o mês anterior é zero/vazio.
+Variação Mês a Mês % =
+DIVIDE ( [Acessos] - [Acessos Mês Anterior], [Acessos Mês Anterior] )
+
+Acessos Ano Anterior =
+CALCULATE ( [Acessos], DATEADD ( dim_calendario[data], -12, MONTH ) )
+
+Variação Ano a Ano % =
+DIVIDE ( [Acessos] - [Acessos Ano Anterior], [Acessos Ano Anterior] )
+
+// Saldo de acessos em relação ao mês anterior (positivo = a base cresceu).
+Adições Líquidas Mês =
+IF ( NOT ISBLANK ( [Acessos Mês Anterior] ), [Acessos] - [Acessos Mês Anterior] )
+
+
+// ------------------------------ 3. ACUMULADO ----------------------------------
+
+// Quanto a base cresceu desde o fim do ano anterior (dezembro). Como acessos é um estoque,
+// o "acumulado no ano" é a diferença entre o mês atual e dezembro do ano anterior,
+// e não uma soma de meses. Em 2024 fica vazio, porque a base começa em janeiro/2024.
+Adições Líquidas no Ano =
+VAR UltimoMes = MAX ( dim_calendario[data_mes] )
+VAR DezembroAnterior = EDATE ( DATE ( YEAR ( UltimoMes ), 1, 1 ), -1 )
+VAR BaseDezembro =
+    CALCULATE ( [Acessos], ALL ( dim_calendario ), dim_calendario[data_mes] = DezembroAnterior )
+RETURN
+    IF ( NOT ISBLANK ( BaseDezembro ), [Acessos] - BaseDezembro )
+
+// Mesmo cálculo em porcentagem (crescimento da base no ano).
+Crescimento no Ano % =
+VAR UltimoMes = MAX ( dim_calendario[data_mes] )
+VAR DezembroAnterior = EDATE ( DATE ( YEAR ( UltimoMes ), 1, 1 ), -1 )
+VAR BaseDezembro =
+    CALCULATE ( [Acessos], ALL ( dim_calendario ), dim_calendario[data_mes] = DezembroAnterior )
+RETURN
+    DIVIDE ( [Acessos] - BaseDezembro, BaseDezembro )
+
+
+// -------------------------- 4. MERCADO E EMPRESAS -----------------------------
+
+// Participação de cada empresa no total que está no filtro (ignora só o filtro de empresa).
+// Use em gráfico de barras por dim_empresa[empresa]. Formato: porcentagem.
+Participação de Mercado % =
+DIVIDE ( [Acessos], CALCULATE ( [Acessos], ALL ( dim_empresa ) ) )
+
+// Participação dentro do que o usuário selecionou (ALLSELECTED respeita a seleção
+// do gráfico, por exemplo "Top 10").
+Participação no Selecionado % =
+DIVIDE ( [Acessos], CALCULATE ( [Acessos], ALLSELECTED ( dim_empresa ) ) )
+
+// Ranking das empresas (1 = maior base) dentro do contexto atual.
+Ranking Empresas =
+IF (
+    NOT ISBLANK ( [Acessos] ),
+    RANKX ( ALLSELECTED ( dim_empresa[empresa] ), [Acessos], , DESC, DENSE )
+)
+
+// Nome da empresa com mais acessos no contexto (em empate, mostra todas).
+Empresa Líder =
+VAR Lider = TOPN ( 1, ALLSELECTED ( dim_empresa[empresa] ), [Acessos], DESC )
+RETURN
+    CONCATENATEX ( Lider, dim_empresa[empresa], ", " )
+
+Participação da Empresa Líder % =
+VAR Lider = TOPN ( 1, ALLSELECTED ( dim_empresa[empresa] ), [Acessos], DESC )
+RETURN
+    MAXX ( Lider, [Participação de Mercado %] )
+
+
+// -------------------------- 5. MUNICÍPIOS E TECNOLOGIA ------------------------
+
+// Ranking dos municípios (1 = mais acessos).
+Ranking Municípios =
+IF (
+    NOT ISBLANK ( [Acessos] ),
+    RANKX ( ALLSELECTED ( dim_municipio[municipio] ), [Acessos], , DESC, DENSE )
+)
+
+Acessos Fibra =
+CALCULATE ( [Acessos], dim_tecnologia[eh_fibra] = 1 )
+
+// Formato: porcentagem. Participação da fibra óptica (meio de acesso "Fibra").
+Fibra % =
+DIVIDE ( [Acessos Fibra], [Acessos] )
+
+// Velocidade média em Mbps, ponderada pelo número de acessos:
+// soma(acessos x Mbps) / soma(acessos). Média simples das faixas seria enganosa.
+Velocidade Média Ponderada (Mbps) =
+VAR UltimoMes = MAX ( dim_calendario[data_mes] )
+RETURN
+    DIVIDE (
+        CALCULATE ( SUM ( fato_acessos[acessos_x_mbps] ), dim_calendario[data_mes] = UltimoMes ),
+        [Acessos]
+    )
+
+// Penetração: acessos para cada 100 habitantes (população estimada pelo IBGE).
+// A população vem de dim_municipio, então em um gráfico por município é a do município;
+// em um cartão sem filtro de município é a do estado inteiro.
+Acessos por 100 Habitantes =
+DIVIDE ( [Acessos], SUM ( dim_municipio[populacao] ) ) * 100
+
+// Acessos de alta velocidade (acima de 34 Mbps), em % do total.
+Alta Velocidade % =
+DIVIDE (
+    CALCULATE ( [Acessos], dim_faixa_velocidade[faixa_velocidade] = "> 34Mbps" ),
+    [Acessos]
+)
+
+
+// ----------------------------- 6. ES x BRASIL ---------------------------------
+// fato_brasil_uf não tem relação com as dimensões do ES (só com o calendário),
+// então estas medidas ignoram filtros de empresa, município e tecnologia.
+
+Acessos Brasil =
+VAR UltimoMes = MAX ( dim_calendario[data_mes] )
+RETURN
+    CALCULATE ( SUM ( fato_brasil_uf[acessos] ), dim_calendario[data_mes] = UltimoMes )
+
+Acessos ES (Base Nacional) =
+VAR UltimoMes = MAX ( dim_calendario[data_mes] )
+RETURN
+    CALCULATE (
+        SUM ( fato_brasil_uf[acessos] ),
+        fato_brasil_uf[uf] = "ES",
+        dim_calendario[data_mes] = UltimoMes
+    )
+
+Participação do ES no Brasil % =
+DIVIDE ( [Acessos ES (Base Nacional)], [Acessos Brasil] )
