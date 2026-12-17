@@ -1,15 +1,16 @@
 # FibraBI
 
-**Painel de banda larga fixa no Espírito Santo (Power BI + Python)**
+**Painel de banda larga fixa no Espírito Santo (Power BI, Streamlit e Python)**
 
-Análise de **dados abertos da Anatel** sobre acessos de banda larga fixa no Espírito Santo, cobrindo o ciclo completo de BI: obtenção e limpeza dos dados em Python, **modelo em estrela**, consultas em **Power Query (M)**, medidas em **DAX** e um painel de três páginas.
+Análise de **dados abertos da Anatel** sobre acessos de banda larga fixa no Espírito Santo, cobrindo o ciclo completo de BI: obtenção e limpeza dos dados em Python, **modelo em estrela**, consultas em **Power Query (M)**, medidas em **DAX** e um painel de três páginas, em duas versões: **Power BI** e **Streamlit** (web, em Python).
 
 [![CI](https://github.com/LucasPaton/fibrabi-banda-larga-powerbi/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasPaton/fibrabi-banda-larga-powerbi/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Power BI](https://img.shields.io/badge/Power%20BI-DAX%20%2B%20M-F2C811?logo=powerbi&logoColor=black)
+![Streamlit](https://img.shields.io/badge/Streamlit-painel%20web-FF4B4B?logo=streamlit&logoColor=white)
 ![pandas](https://img.shields.io/badge/pandas-3.x-150458?logo=pandas&logoColor=white)
 
-> **Estado:** pipeline, modelo, testes, consultas M, medidas DAX e roteiro prontos. O arquivo `.pbix` é montado seguindo [`docs/montagem.md`](docs/montagem.md), porque só pode ser criado no Power BI Desktop (de 1 a 2 horas). Enquanto o painel não está publicado, os gráficos abaixo são gerados em Python com os mesmos números.
+> **Estado:** pipeline, modelo, testes, consultas M, medidas DAX e **painel em Streamlit** prontos. O arquivo `.pbix` é montado seguindo [`docs/montagem.md`](docs/montagem.md), porque só pode ser criado no Power BI Desktop; o painel em Streamlit mostra as mesmas três páginas com os mesmos números.
 
 ## Sobre
 
@@ -90,6 +91,16 @@ Para atualizar com os dados mais novos da Anatel: `python -m etl.baixar && pytho
 
 Depois, monte o painel seguindo [`docs/montagem.md`](docs/montagem.md).
 
+### Painel em Streamlit
+
+```bash
+streamlit run app/painel.py     # abre em http://localhost:8501
+```
+
+O painel monta o modelo direto da amostra versionada (não precisa rodar o `etl.modelo` antes) e tem as mesmas três páginas do Power BI: **Visão geral**, **Mercado e empresas** e **Municípios e tecnologia**, com filtros de mês, tipo de cliente e municípios. Os cálculos ficam em `app/calculos.py`, separados da interface, e os testes conferem que batem com os indicadores de referência abaixo.
+
+![Painel em Streamlit](docs/capturas/streamlit-visao-geral.png)
+
 ## Indicadores de referência (outubro/2026, ES)
 
 Valores calculados em Python por `etl.analise`, para conferir o painel:
@@ -152,13 +163,15 @@ etl/            baixar.py, extrair.py, modelo.py, analise.py
 dados/amostra/  recorte do ES versionado (< 1 MB)
 dados/modelo/   CSV do modelo estrela (gerado, não versionado)
 powerbi/        consultas/*.pq (Power Query) e medidas.dax
+app/            painel em Streamlit (painel.py) e cálculos testados (calculos.py)
 docs/           montagem.md, gráficos e capturas do painel
-tests/          testes do modelo
+tests/          testes do modelo e dos indicadores do painel
 ```
 
 ## Capturas do painel
 
-Pendente: serão adicionadas em `docs/capturas/` quando o `.pbix` for montado.
+- Streamlit: [`docs/capturas/streamlit-visao-geral.png`](docs/capturas/streamlit-visao-geral.png)
+- Power BI: serão adicionadas em `docs/capturas/` quando o `.pbix` for montado.
 
 ## Próximos passos
 
@@ -166,8 +179,10 @@ Pendente: serão adicionadas em `docs/capturas/` quando o `.pbix` for montado.
 - [x] Script de download e limpeza
 - [x] Modelo em estrela (fatos e dimensões)
 - [x] Medidas DAX: totais, variações, acumulados e rankings
+- [x] Painel em Streamlit com as 3 páginas
+- [ ] Publicar o painel em Streamlit no Streamlit Community Cloud
 - [ ] Montar as 3 páginas do painel e publicar o `.pbix`
 - [ ] Capturas de tela no README
 - [ ] Mapa coroplético dos municípios (precisa de arquivo de geometria do IBGE)
 - [ ] Atualização mensal automática dos dados
-- [ ] Dar um nome próprio ao projeto
+- [x] Dar um nome próprio ao projeto
