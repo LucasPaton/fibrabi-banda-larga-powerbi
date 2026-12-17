@@ -33,3 +33,14 @@ def test_municipios_tem_os_78(tabela):
     m = c.municipios(df[df["mes"] == "2026-10"])
     assert len(m) == 78
     assert m["pct_fibra"].between(0, 1).all()
+
+
+def test_malha_tem_os_78_municipios_do_modelo(tabela):
+    df, _ = tabela
+    malha = c.carregar_malha()
+    assert {f["properties"]["codarea"] for f in malha} == set(df["codigo_ibge"])
+
+
+def test_rotulo():
+    assert c.rotulo("2026-10") == "out/26"
+    assert c.rotulo("2024-01", ano_curto=False) == "jan/2024"

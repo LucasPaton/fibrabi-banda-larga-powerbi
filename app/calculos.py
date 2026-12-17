@@ -4,6 +4,8 @@ Os números são os mesmos das medidas DAX (powerbi/medidas.dax): acessos são u
 então os indicadores usam sempre um mês, e nunca a soma de vários meses.
 """
 
+import itertools
+
 import pandas as pd
 
 from etl.config import AMOSTRA
@@ -98,3 +100,31 @@ def fibra_es_brasil(brasil: pd.DataFrame, df_es: pd.DataFrame) -> pd.DataFrame:
         .dropna()
         .reset_index()
     )
+
+
+def carregar_malha(pasta=AMOSTRA) -> list[dict]:
+    """Contornos dos municípios do ES (IBGE), com os anéis no sentido horário que o Vega espera."""
+    import json
+
+    def area(anel):
+        return sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in itertools.pairwise(anel))
+
+    def horario(anel, externo):
+        return anel[::-1] if (area(anel) > 0) == externo else anel
+
+    geo = json.loads((pasta / "malha_municipios_es.geojson").read_text(encoding="utf-8"))
+    for f in geo["features"]:
+        g = f["geometry"]
+        poligonos = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+        for p in poligonos:
+            p[:] = [horario(anel, i == 0) for i, anel in enumerate(p)]
+    return geo["features"]
+
+
+MESES_ABREV = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+
+
+def rotulo(mes: str, ano_curto: bool = True) -> str:
+    """'2026-10' -> 'out/26' (ou 'out/2026')."""
+    ano = mes[2:4] if ano_curto else mes[:4]
+    return f"{MESES_ABREV[int(mes[5:7]) - 1]}/{ano}"

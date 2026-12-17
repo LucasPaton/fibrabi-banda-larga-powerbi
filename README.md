@@ -16,6 +16,10 @@ Análise de **dados abertos da Anatel** sobre acessos de banda larga fixa no Esp
 
 Quantos acessos de internet fixa existem no ES? Quem domina o mercado? A fibra já é maioria? Quais municípios têm mais acesso por habitante? O projeto responde a essas perguntas com dados oficiais, de forma reproduzível: qualquer pessoa roda o pipeline e chega ao mesmo modelo.
 
+![Painel em Streamlit: visão geral](docs/capturas/streamlit-geral.png)
+
+Gráficos estáticos gerados pelo `etl.analise` (os mesmos números):
+
 ![Evolução dos acessos](docs/grafico_evolucao.png)
 
 | Participação por empresa | Maiores municípios |
@@ -29,6 +33,7 @@ Quantos acessos de internet fixa existem no ES? Quem domina o mercado? A fibra j
 | Acessos de banda larga fixa | [Anatel, Dados Abertos: Painel de Acessos](https://www.anatel.gov.br/dadosabertos/paineis_de_dados/acessos/acessos_banda_larga_fixa.zip) | CSV por empresa, município, tecnologia, faixa de velocidade e mês. Licença: dados abertos do governo federal (Lei de Acesso à Informação, Decreto 8.777/2016); cite a fonte |
 | População estimada | [IBGE, API de agregados (tabela 6579)](https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/-1/variaveis/9324?localidades=N6%5BN3%5B32%5D%5D) | estimativa de 2026 por município do ES |
 | Municípios | [IBGE, API de localidades](https://servicodados.ibge.gov.br/api/v1/localidades/estados/32/municipios) | micro e mesorregião |
+| Malha dos municípios | [IBGE, API de malhas](https://servicodados.ibge.gov.br/api/v3/malhas/estados/32?formato=application/vnd.geo%2Bjson&qualidade=intermediaria&intrarregiao=municipio) | contornos em GeoJSON para o mapa do painel em Streamlit |
 
 - **Recorte:** Espírito Santo (78 municípios), **janeiro/2024 a outubro/2026** (34 meses), mais o total nacional por UF para comparação.
 - **Tamanho original:** o ZIP da Anatel tem cerca de 1 GB. O `etl/baixar.py` lê só os 3 arquivos necessários (cerca de 40 MB compactados) por requisições HTTP parciais.
@@ -97,9 +102,17 @@ Depois, monte o painel seguindo [`docs/montagem.md`](docs/montagem.md).
 streamlit run app/painel.py     # abre em http://localhost:8501
 ```
 
-O painel monta o modelo direto da amostra versionada (não precisa rodar o `etl.modelo` antes) e tem as mesmas três páginas do Power BI: **Visão geral**, **Mercado e empresas** e **Municípios e tecnologia**, com filtros de mês, tipo de cliente e municípios. Os cálculos ficam em `app/calculos.py`, separados da interface, e os testes conferem que batem com os indicadores de referência abaixo.
+O painel monta o modelo direto da amostra versionada (não precisa rodar o `etl.modelo` antes) e tem as mesmas três páginas do Power BI:
 
-![Painel em Streamlit](docs/capturas/streamlit-visao-geral.png)
+- **Visão geral:** indicadores com variação e minigráfico, evolução mensal (total e fibra) e fibra do recorte comparada com a do Brasil.
+- **Mercado e empresas:** participação das 10 maiores, porte das prestadoras, concentração do mercado (índice HHI) e evolução das 5 líderes.
+- **Municípios e tecnologia:** mapa dos 78 municípios (cor por % de fibra, acessos por 100 habitantes ou velocidade média), meio de acesso, faixas de velocidade e ranking ordenável.
+
+Filtros de mês, tipo de cliente e municípios. Cada aba abre direto pelo link: `?aba=geral`, `?aba=mercado` ou `?aba=mapa`. Os cálculos ficam em `app/calculos.py`, separados da interface, e os testes conferem que batem com os indicadores de referência abaixo. O visual segue uma escala fixa de espaçamento e tipografia (fonte Inter) e uma paleta curta: azul-marinho, verde-água para fibra e cinzas azulados.
+
+| Mercado e empresas | Municípios e tecnologia |
+|---|---|
+| ![Mercado](docs/capturas/streamlit-mercado.png) | ![Mapa](docs/capturas/streamlit-mapa.png) |
 
 ## Indicadores de referência (outubro/2026, ES)
 
@@ -170,7 +183,7 @@ tests/          testes do modelo e dos indicadores do painel
 
 ## Capturas do painel
 
-- Streamlit: [`docs/capturas/streamlit-visao-geral.png`](docs/capturas/streamlit-visao-geral.png)
+- Streamlit: [visão geral](docs/capturas/streamlit-geral.png), [mercado](docs/capturas/streamlit-mercado.png) e [municípios](docs/capturas/streamlit-mapa.png)
 - Power BI: serão adicionadas em `docs/capturas/` quando o `.pbix` for montado.
 
 ## Próximos passos
@@ -183,6 +196,6 @@ tests/          testes do modelo e dos indicadores do painel
 - [ ] Publicar o painel em Streamlit no Streamlit Community Cloud
 - [ ] Montar as 3 páginas do painel e publicar o `.pbix`
 - [ ] Capturas de tela no README
-- [ ] Mapa coroplético dos municípios (precisa de arquivo de geometria do IBGE)
+- [x] Mapa coroplético dos municípios (malha do IBGE em `dados/amostra/`)
 - [ ] Atualização mensal automática dos dados
 - [x] Dar um nome próprio ao projeto
