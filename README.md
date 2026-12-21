@@ -7,8 +7,10 @@ Análise de **dados abertos da Anatel** sobre acessos de banda larga fixa no Esp
 [![CI](https://github.com/LucasPaton/fibrabi-banda-larga-powerbi/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasPaton/fibrabi-banda-larga-powerbi/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Power BI](https://img.shields.io/badge/Power%20BI-DAX%20%2B%20M-F2C811?logo=powerbi&logoColor=black)
-![Streamlit](https://img.shields.io/badge/Streamlit-painel%20web-FF4B4B?logo=streamlit&logoColor=white)
+[![Abrir no Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://fibrabi.streamlit.app)
 ![pandas](https://img.shields.io/badge/pandas-3.x-150458?logo=pandas&logoColor=white)
+
+> **Painel no ar:** [fibrabi.streamlit.app](https://fibrabi.streamlit.app). Se estiver dormindo, clique em acordar e aguarde uns 30 segundos.
 
 > **Estado:** pipeline, modelo, testes, consultas M, medidas DAX e **painel em Streamlit** prontos. O arquivo `.pbix` é montado seguindo [`docs/montagem.md`](docs/montagem.md), porque só pode ser criado no Power BI Desktop; o painel em Streamlit mostra as mesmas três páginas com os mesmos números.
 
@@ -97,6 +99,8 @@ Para atualizar com os dados mais novos da Anatel: `python -m etl.baixar && pytho
 Depois, monte o painel seguindo [`docs/montagem.md`](docs/montagem.md).
 
 ### Painel em Streamlit
+
+Versão publicada: **[fibrabi.streamlit.app](https://fibrabi.streamlit.app)** (atualiza sozinha a cada push na `main`). Para rodar localmente:
 
 ```bash
 streamlit run app/painel.py     # abre em http://localhost:8501
