@@ -195,7 +195,7 @@ def eixo_meses(meses):
 def barras_rotuladas(tabela, campo_y, cor, altura, ordem=None):
     """Barras horizontais com o percentual escrito ao lado, sem eixo x."""
     tabela = tabela.assign(texto=tabela["participacao"].map(pct))
-    y = alt.Y(f"{campo_y}:N", sort=ordem, title=None, axis=alt.Axis(grid=False, labelLimit=170))
+    y = alt.Y(f"{campo_y}:N", sort=ordem, title=None, axis=alt.Axis(grid=False, labelLimit=240))
     base = alt.Chart(tabela).encode(
         y=y,
         x=alt.X("participacao:Q", axis=None, scale=alt.Scale(domainMax=1.15 * tabela["participacao"].max())),
@@ -455,6 +455,7 @@ with visao:
 # ---------------- mercado ----------------
 with mercado:
     part = c.participacao(df_mes, "empresa")
+    part["empresa"] = part["empresa"].map(c.nome_curto)
     lider = part.iloc[0]
     esq, dir_ = st.columns([3, 2], gap="medium")
     with esq, st.container(key="card_empresas"):
@@ -560,7 +561,7 @@ with territorio:
     with st.container(key="card_tabela"):
         cabecalho("Ranking dos municípios", "Clique no cabeçalho de uma coluna para ordenar.")
         st.dataframe(
-            ranking,
+            ranking.assign(por_100_hab=ranking["por_100_hab"].round(1)),
             hide_index=True,
             width="stretch",
             height=420,
@@ -568,7 +569,7 @@ with territorio:
                 "municipio": st.column_config.TextColumn("Município", width="medium"),
                 "populacao": st.column_config.NumberColumn("População", format="localized"),
                 "acessos": st.column_config.NumberColumn("Acessos", format="localized"),
-                "por_100_hab": st.column_config.NumberColumn("Por 100 hab.", format="%.1f"),
+                "por_100_hab": st.column_config.NumberColumn("Por 100 hab.", format="localized"),
                 "pct_fibra": st.column_config.ProgressColumn(
                     "% fibra", format="percent", min_value=0, max_value=1
                 ),
@@ -643,20 +644,24 @@ with aba_expandir:
             ["posicao", "municipio", "indice", "pct_fibra", "por_100_hab", "hhi", "crescimento_12m"]
         ]
         st.dataframe(
-            top20.assign(pct_fibra=top20["pct_fibra"] * 100, crescimento_12m=top20["crescimento_12m"] * 100),
+            top20.assign(
+                pct_fibra=top20["pct_fibra"] * 100,
+                crescimento_12m=top20["crescimento_12m"] * 100,
+                por_100_hab=top20["por_100_hab"].round(1),
+            ),
             hide_index=True,
             width="stretch",
             height=738,
             column_config={
                 "posicao": st.column_config.NumberColumn("#", width=32),
-                "municipio": st.column_config.TextColumn("Município", width=150),
+                "municipio": st.column_config.TextColumn("Município", width=165),
                 "indice": st.column_config.ProgressColumn(
-                    "Índice", format="%.0f", min_value=0, max_value=100, width=95
+                    "Índice", format="%.0f", min_value=0, max_value=100, width=85
                 ),
                 "pct_fibra": st.column_config.NumberColumn("% fibra", format="%.0f%%", width=60),
-                "por_100_hab": st.column_config.NumberColumn("/100 hab.", format="%.1f", width=75),
-                "hhi": st.column_config.NumberColumn("HHI", format="%.0f", width=55),
-                "crescimento_12m": st.column_config.NumberColumn("12 meses", format="%+.0f%%", width=70),
+                "por_100_hab": st.column_config.NumberColumn("/100 hab.", format="localized", width=72),
+                "hhi": st.column_config.NumberColumn("HHI", format="%.0f", width=52),
+                "crescimento_12m": st.column_config.NumberColumn("12 meses", format="%+.0f%%", width=76),
             },
         )
 

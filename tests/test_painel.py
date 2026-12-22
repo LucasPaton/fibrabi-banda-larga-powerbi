@@ -45,3 +45,11 @@ def test_malha_tem_os_78_municipios_do_modelo(tabela):
 def test_rotulo():
     assert c.rotulo("2026-10") == "out/26"
     assert c.rotulo("2024-01", ano_curto=False) == "jan/2024"
+
+
+def test_nome_curto_tira_razao_social():
+    assert c.nome_curto("STARLINK BRAZIL SERVICOS DE INTERNET LTDA.") == "STARLINK BRAZIL"
+    assert c.nome_curto("R7 TELECOMUNICACOES LTDA") == "R7 TELECOM"
+    assert c.nome_curto("Megalink Servicos") == "Megalink"
+    assert c.nome_curto("FOO S.A.") == "FOO" and c.nome_curto("BAR EIRELI ME") == "BAR"
+    assert c.nome_curto("VIVO") == "VIVO" and len(c.nome_curto("X" * 60)) == 28

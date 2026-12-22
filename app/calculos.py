@@ -5,6 +5,7 @@ então os indicadores usam sempre um mês, e nunca a soma de vários meses.
 """
 
 import itertools
+import re
 
 import pandas as pd
 
@@ -117,6 +118,23 @@ def carregar_malha(pasta=AMOSTRA) -> list[dict]:
         for p in poligonos:
             p[:] = [horario(anel, i == 0) for i, anel in enumerate(p)]
     return geo["features"]
+
+
+SUFIXO_EMPRESA = re.compile(r"[\s,.-]+(LTDA|S\.?\s?A|EIRELI|ME|EPP|SERVI[CÇ]OS|E|DE|EM)\.?$", re.IGNORECASE)
+
+
+def nome_curto(nome: str, limite: int = 28) -> str:
+    """Nome de empresa para exibição: tira razão social (LTDA, S.A., SERVICOS DE ...) e limita o tamanho."""
+    n = re.split(r"\s+SERVI[CÇ]OS\s+(?:DE|EM)\s+", nome, maxsplit=1, flags=re.IGNORECASE)[0]
+    n = re.sub(
+        r"\bTELECOMUNICA[CÇ][OÕ]ES\b",
+        lambda m: "TELECOM" if m[0].isupper() else "Telecom",
+        n,
+        flags=re.IGNORECASE,
+    )
+    while (sem := SUFIXO_EMPRESA.sub("", n)) != n and sem:
+        n = sem
+    return n if len(n) <= limite else n[: limite - 1].rstrip() + "…"
 
 
 MESES_ABREV = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
