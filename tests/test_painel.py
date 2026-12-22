@@ -10,6 +10,7 @@ def tabela():
     return c.carregar_tabela()
 
 
+@pytest.mark.referencia
 def test_indicadores_de_referencia(tabela):
     df, _ = tabela
     populacao = int(df.drop_duplicates("municipio")["populacao"].sum())

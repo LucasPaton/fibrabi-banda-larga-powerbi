@@ -9,11 +9,19 @@ nunca executados.
 
 import io
 import json
+import re
 import urllib.request
 import zipfile
 from datetime import date
 
-from etl.config import ARQUIVOS_ANATEL, BRUTO, URL_ANATEL, URL_IBGE_MUNICIPIOS, URL_IBGE_POPULACAO
+from etl.config import (
+    ANOS_ANATEL,
+    BRUTO,
+    PADRAO_ARQUIVO_ANATEL,
+    URL_ANATEL,
+    URL_IBGE_MUNICIPIOS,
+    URL_IBGE_POPULACAO,
+)
 
 
 class ArquivoRemoto(io.RawIOBase):
@@ -62,7 +70,8 @@ def main() -> None:
     BRUTO.mkdir(parents=True, exist_ok=True)
     remoto = ArquivoRemoto(URL_ANATEL)
     with zipfile.ZipFile(remoto) as z:
-        for nome in ARQUIVOS_ANATEL:
+        arquivos = sorted(n for n in z.namelist() if re.fullmatch(PADRAO_ARQUIVO_ANATEL, n))[-ANOS_ANATEL:]
+        for nome in arquivos:
             print(f"baixando {nome} ...")
             with z.open(nome) as origem, open(BRUTO / nome, "wb") as destino:
                 while bloco := origem.read(1 << 20):
@@ -75,7 +84,7 @@ def main() -> None:
         "baixado_em": date.today().isoformat(),
         "anatel_url": URL_ANATEL,
         "anatel_zip_atualizado_em": remoto.atualizado_em,
-        "anatel_arquivos": ARQUIVOS_ANATEL,
+        "anatel_arquivos": arquivos,
         "ibge_populacao_url": URL_IBGE_POPULACAO,
         "ibge_municipios_url": URL_IBGE_MUNICIPIOS,
     }

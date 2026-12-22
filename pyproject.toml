@@ -4,3 +4,4 @@ line-length = 110
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["referencia: valores fixos do snapshot de dados de dez/2026 (pulados após atualização)"]

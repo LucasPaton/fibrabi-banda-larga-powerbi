@@ -2,8 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   testes:
@@ -24,5 +26,6 @@ jobs:
         run: |
           python -m etl.modelo
           python -m etl.analise
+          python -m etl.consultas > /dev/null
       - name: Testes
-        run: pytest -q
+        run: pytest -q -rs

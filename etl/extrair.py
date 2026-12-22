@@ -12,7 +12,11 @@ import shutil
 
 import pandas as pd
 
-from etl.config import AMOSTRA, ARQUIVOS_ANATEL, BRUTO, UF_RECORTE
+from etl.config import AMOSTRA, BRUTO, UF_RECORTE
+
+# mtime fixo e fim de linha "\n": o mesmo conteúdo gera os mesmos bytes em qualquer sistema, e a
+# atualização automática só commita quando os dados mudam
+GZIP = {"method": "gzip", "mtime": 0}
 
 
 def meses(df: pd.DataFrame) -> list[str]:
@@ -20,8 +24,11 @@ def meses(df: pd.DataFrame) -> list[str]:
 
 
 def extrair_anatel() -> None:
+    arquivos = json.loads((BRUTO / "fonte.json").read_text(encoding="utf-8"))["anatel_arquivos"]
+    for antigo in AMOSTRA.glob("es_*.csv.gz"):  # anos que saíram da janela
+        antigo.unlink()
     brasil = []
-    for nome in ARQUIVOS_ANATEL:
+    for nome in arquivos:
         ano = nome.split("_")[4]
         partes_es = []
         for bloco in pd.read_csv(BRUTO / nome, sep=";", encoding="utf-8-sig", dtype=str, chunksize=200_000):
@@ -31,7 +38,14 @@ def extrair_anatel() -> None:
             brasil.append(bloco.groupby(["UF", "fibra"])[cols].sum().reset_index())
             partes_es.append(bloco[bloco["UF"] == UF_RECORTE].drop(columns="fibra"))
         es = pd.concat(partes_es)
-        es.to_csv(AMOSTRA / f"es_{ano}.csv.gz", sep=";", index=False, encoding="utf-8")
+        es.to_csv(
+            AMOSTRA / f"es_{ano}.csv.gz",
+            sep=";",
+            index=False,
+            encoding="utf-8",
+            compression=GZIP,
+            lineterminator="\n",
+        )
         print(f"es_{ano}: {len(es)} linhas")
 
     # Junta os anos: cada ano tem suas colunas de mês, então empilhamos no formato longo.
@@ -46,7 +60,9 @@ def extrair_anatel() -> None:
     p = b.pivot_table(index=["UF", "mes"], columns="fibra", values="acessos", aggfunc="sum", fill_value=0)
     p = p.rename(columns={False: "acessos_outros", True: "acessos_fibra"}).reset_index()
     p["acessos"] = p["acessos_outros"] + p["acessos_fibra"]
-    p[["UF", "mes", "acessos", "acessos_fibra"]].to_csv(AMOSTRA / "brasil_uf_mes.csv", index=False)
+    p[["UF", "mes", "acessos", "acessos_fibra"]].to_csv(
+        AMOSTRA / "brasil_uf_mes.csv", index=False, lineterminator="\n"
+    )
 
 
 def extrair_ibge() -> None:
@@ -69,7 +85,7 @@ def extrair_ibge() -> None:
                 "ano_populacao": int(ano),
             }
         )
-    pd.DataFrame(linhas).to_csv(AMOSTRA / "ibge_municipios_es.csv", index=False)
+    pd.DataFrame(linhas).to_csv(AMOSTRA / "ibge_municipios_es.csv", index=False, lineterminator="\n")
 
 
 def main() -> None:
