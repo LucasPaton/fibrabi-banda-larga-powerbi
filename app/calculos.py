@@ -9,14 +9,12 @@ import itertools
 import pandas as pd
 
 from etl.config import AMOSTRA
-from etl.modelo import construir, ler_es
+from etl.modelo import tabelas
 
 
 def carregar_tabela(pasta=AMOSTRA) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Monta o modelo a partir da amostra e devolve (fato com as dimensões, totais por UF)."""
-    brasil = pd.read_csv(pasta / "brasil_uf_mes.csv")
-    municipios = pd.read_csv(pasta / "ibge_municipios_es.csv", dtype={"codigo_ibge": str})
-    t = construir(ler_es(pasta), brasil, municipios)
+    t = tabelas(pasta)
     df = (
         t["fato_acessos"]
         .merge(t["dim_municipio"], on="codigo_ibge")
@@ -128,3 +126,178 @@ def rotulo(mes: str, ano_curto: bool = True) -> str:
     """'2026-10' -> 'out/26' (ou 'out/2026')."""
     ano = mes[2:4] if ano_curto else mes[:4]
     return f"{MESES_ABREV[int(mes[5:7]) - 1]}/{ano}"
+
+
+# ---------------- análise: mês de referência, concentração e crescimento ----------------
+
+
+def ultimo_mes_completo(df: pd.DataFrame) -> str:
+    """Último mês em que informaram ao menos 95% das empresas do mês anterior (mesma regra de sql/00)."""
+    n = df.groupby("mes")["cnpj"].nunique()
+    incompleto = n < n.shift() * 0.95
+    return n[~incompleto].index.max()
+
+
+def hhi(df_mes: pd.DataFrame, por: str | None = None):
+    """Índice Herfindahl-Hirschman (0 a 10.000) por empresa; com `por`, um HHI por valor da coluna."""
+    if por is None:
+        s = df_mes.groupby("empresa")["acessos"].sum()
+        return float(((s / s.sum() * 100) ** 2).sum())
+    s = df_mes.groupby([por, "empresa"])["acessos"].sum()
+    return ((s / s.groupby(level=0).transform("sum") * 100) ** 2).groupby(level=0).sum()
+
+
+def base_3m(df: pd.DataFrame, mes: str, por: str | None = None):
+    """Mediana dos acessos nos 3 meses até `mes` (por valor de `por`, se dado).
+
+    A mediana amortece meses em que uma empresa deixou de informar: a série da Anatel tem quedas
+    pontuais de até 9% (por exemplo set/2025) que se desfazem no mês seguinte. Meses sem envio de
+    uma empresa ficam de fora da mediana dela.
+    """
+    janela = [mes_anterior(mes, i) for i in range(3)]
+    g = df[df["mes"].isin(janela)].groupby(([por] if por else []) + ["mes"])["acessos"].sum()
+    return g.groupby(level=0).median() if por else g.median()
+
+
+def crescimento_12m(df: pd.DataFrame, mes: str, por: str | None = None):
+    """Variação em 12 meses de `base_3m` (mesma regra de sql/07)."""
+    return base_3m(df, mes, por) / base_3m(df, mes_anterior(mes, 12), por) - 1
+
+
+# ---------------- onde expandir: índice de oportunidade por município ----------------
+
+# Pesos do índice (somam 1). Único lugar para ajustar; a metodologia está no README.
+PESOS_OPORTUNIDADE = {
+    "fibra_baixa": 0.25,  # pouca fibra: base ainda migrando de cabo, rádio ou xDSL
+    "penetracao_baixa": 0.30,  # poucos acessos por 100 habitantes: demanda não atendida
+    "concorrencia": 0.20,  # HHI baixo: mercado sem dono, mais fácil de entrar
+    "crescimento": 0.25,  # base crescendo nos últimos 12 meses: demanda aquecida
+}
+
+
+def normalizar(s: pd.Series) -> pd.Series:
+    """Nota de 0 a 100 pela posição (percentil): o menor valor vale 0 e o maior 100.
+
+    Usa posição em vez de mínimo-máximo para que um município atípico não comprima os demais.
+    Valores ausentes ficam com 0 (sem evidência, sem pontos).
+    """
+    r = s.rank(method="average")
+    n = r.count()
+    return ((r - 1) / (n - 1) * 100 if n > 1 else r * 0 + 100).fillna(0)
+
+
+def indice_oportunidade(df: pd.DataFrame, mes: str, pesos: dict = PESOS_OPORTUNIDADE) -> pd.DataFrame:
+    """Índice exploratório (0 a 100) de onde um provedor de fibra teria mais espaço para crescer."""
+    df_mes = df[df["mes"] == mes]
+    m = municipios(df_mes).set_index("municipio")
+    m["hhi"] = hhi(df_mes, "municipio")
+    m["crescimento_12m"] = crescimento_12m(df, mes, "municipio")
+    notas = pd.DataFrame(
+        {
+            "fibra_baixa": normalizar(-m["pct_fibra"]),
+            "penetracao_baixa": normalizar(-m["por_100_hab"]),
+            "concorrencia": normalizar(-m["hhi"]),
+            "crescimento": normalizar(m["crescimento_12m"]),
+        }
+    )
+    m = m.join(notas.add_prefix("nota_"))
+    m["indice"] = sum(notas[k] * p for k, p in pesos.items()) / sum(pesos.values())
+    m = m.sort_values("indice", ascending=False).reset_index()
+    m.insert(0, "posicao", range(1, len(m) + 1))
+    return m
+
+
+# ---------------- principais achados ----------------
+
+
+def achados(df: pd.DataFrame, brasil: pd.DataFrame) -> list[dict]:
+    """Achados de negócio com os números calculados no último mês completo do ES inteiro."""
+    mes = ultimo_mes_completo(df)
+    ano = mes_anterior(mes, 12)
+    atual, antes = df[df["mes"] == mes], df[df["mes"] == ano]
+
+    def fibra(t):
+        return t.loc[t["eh_fibra"] == 1, "acessos"].sum() / t["acessos"].sum()
+
+    br = brasil[brasil["data_mes"].str[:7] == mes]
+    fibra_br = br["acessos_fibra"].sum() / br["acessos"].sum()
+
+    porte, porte_antes = (base_3m(df, m, "porte") for m in (mes, ano))
+    porte, porte_antes = porte / porte.sum(), porte_antes / porte_antes.sum()
+    cresc_porte = crescimento_12m(df, mes, "porte")
+
+    hhi_mun = hhi(atual, "municipio")
+    s = atual.groupby(["municipio", "empresa"])["acessos"].sum()
+    lider = (s / s.groupby(level=0).transform("sum")).groupby(level=0).max()
+
+    pop = df.drop_duplicates("municipio").groupby("mesorregiao")["populacao"].sum()
+    pen = (atual.groupby("mesorregiao")["acessos"].sum() / pop * 100).sort_values()
+
+    vel, vel_antes = (t["acessos_x_mbps"].sum() / t["acessos"].sum() for t in (atual, antes))
+
+    pouca_fibra = int((municipios(atual)["pct_fibra"] < 0.7).sum())
+    ultimo = df["mes"].max()
+    emp = df.groupby("mes")["cnpj"].nunique()
+
+    def n(v):
+        return f"{v:,.0f}".replace(",", ".")
+
+    def p(v):
+        return f"{v * 100:.1f}%".replace(".", ",")
+
+    def pp(v):
+        return f"{v * 100:+.1f}".replace(".", ",") + " p.p."
+
+    r = rotulo(mes, False)
+    return [
+        {
+            "titulo": "A fibra já é o padrão do mercado",
+            "numero": p(fibra(atual)),
+            "texto": f"dos acessos do ES em {r} são fibra óptica ({pp(fibra(atual) - fibra(antes))} em 12 meses), "
+            f"acima da média do Brasil ({p(fibra_br)}).",
+            "recomendacao": "Fibra deixou de ser diferencial: competir exige preço, atendimento e velocidade. "
+            f"A migração restante (cabo, rádio, xDSL) está em poucos lugares: só {pouca_fibra} municípios "
+            "têm menos de 70% de fibra.",
+        },
+        {
+            "titulo": "Provedores pequenos crescem mais que as grandes operadoras",
+            "numero": pp(porte["Pequeno Porte"] - porte_antes["Pequeno Porte"]),
+            "texto": f"na participação dos provedores de pequeno porte em 12 meses (de {p(porte_antes['Pequeno Porte'])} "
+            f"para {p(porte['Pequeno Porte'])}). A base deles cresceu {p(cresc_porte['Pequeno Porte'])}, contra "
+            f"{p(cresc_porte['Grande Porte'])} das grandes.",
+            "recomendacao": "O crescimento do ES vem dos regionais: para uma operadora grande, aquisição de "
+            "provedores locais tende a render mais que disputa porta a porta.",
+        },
+        {
+            "titulo": "O estado é competitivo, mas cada município tem dono",
+            "numero": f"{int((hhi_mun > 2500).sum())} de {len(hhi_mun)}",
+            "texto": f"municípios têm concentração alta (HHI acima de 2.500), embora o HHI do estado seja só "
+            f"{n(hhi(atual))}. Em {int((lider > 0.5).sum())} deles a líder tem mais da metade dos acessos.",
+            "recomendacao": "Analise a concorrência no nível do município, não do estado: a média estadual "
+            "esconde mercados locais dominados por uma empresa.",
+        },
+        {
+            "titulo": "A internet fixa chega menos ao interior",
+            "numero": f"{pen.iloc[0]:.1f} x {pen.iloc[-1]:.1f}".replace(".", ","),
+            "texto": f"acessos por 100 habitantes: {pen.index[0]} contra {pen.index[-1]} em {r}. "
+            "Como a medida já é por habitante, o tamanho da população não explica a diferença.",
+            "recomendacao": f"A região {pen.index[0]} é a candidata natural para expansão; o índice da aba "
+            "Onde expandir aponta os municípios.",
+        },
+        {
+            "titulo": "Os planos ficaram mais rápidos",
+            "numero": f"{vel:.0f} Mbps",
+            "texto": f"de velocidade média ponderada em {r}, contra {vel_antes:.0f} Mbps um ano antes "
+            f"(+{p(vel / vel_antes - 1)}).",
+            "recomendacao": "A média já passa de 500 Mbps: oferta abaixo disso tende a competir só por preço. "
+            "Dimensione a rede (e os planos de entrada) para esse patamar.",
+        },
+        {
+            "titulo": "O último mês publicado ainda está incompleto",
+            "numero": f"{emp[ultimo]} x {emp[mes_anterior(ultimo)]}",
+            "texto": f"empresas informantes em {rotulo(ultimo, False)} contra o mês anterior. A queda dos acessos "
+            "no último mês é, em boa parte, falta de envio, e não perda de clientes.",
+            "recomendacao": f"Use {r} como referência e trate o último mês como prévia. "
+            "O painel e as consultas SQL já fazem isso.",
+        },
+    ]

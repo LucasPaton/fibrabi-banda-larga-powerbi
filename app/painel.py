@@ -76,6 +76,8 @@ section[data-testid="stSidebar"] {{ background: #FFFFFF; border-right: 1px solid
 
 .lateral-marca {{ font-size: 20px; font-weight: 700; color: {MARINHO}; }}
 .lateral-texto {{ font-size: 12px; line-height: 1.5; color: {TEXTO_2}; }}
+.achado-acao {{ font-size: 14px; line-height: 1.5; color: {TEXTO}; background: #F0FAF8;
+                border-left: 3px solid {VERDE}; border-radius: 0 8px 8px 0; padding: 8px 12px; margin: 0; }}
 .rodape-pagina {{ font-size: 12px; color: {TEXTO_3}; margin-top: 32px; }}
 </style>
 """,
@@ -214,6 +216,34 @@ def rosca(tabela, campo, cores, altura):
     )
 
 
+def mapa_municipios(tabela, campo, fmt, esquema, tooltip, altura=470):
+    """Mapa coroplético dos municípios; `tabela` precisa de codigo_ibge e das colunas do tooltip."""
+    colunas = [t.shorthand.split(":")[0] for t in tooltip]
+    grafico(
+        alt.Chart(alt.Data(values=malha))
+        .mark_geoshape(stroke="#FFFFFF", strokeWidth=0.6)
+        .transform_lookup(lookup="properties.codarea", from_=alt.LookupData(tabela, "codigo_ibge", colunas))
+        .encode(
+            color=alt.Color(
+                f"{campo}:Q",
+                scale=alt.Scale(scheme=esquema),
+                legend=alt.Legend(orient="bottom", title=None, format=fmt, gradientLength=240),
+            ),
+            tooltip=tooltip,
+        )
+        .project("mercator", center=[-40.65, -19.62], scale=6400),
+        altura,
+    )
+
+
+@st.cache_data
+def analise():
+    """Achados e índice de oportunidade do ES inteiro no último mês completo."""
+    df, brasil, _ = dados()
+    mes_ref = c.ultimo_mes_completo(df)
+    return mes_ref, c.achados(df, brasil), c.indice_oportunidade(df, mes_ref)
+
+
 @st.cache_data
 def dados():
     df, brasil = c.carregar_tabela()
@@ -310,9 +340,15 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-ABAS = {"geral": "Visão geral", "mercado": "Mercado e empresas", "mapa": "Municípios e tecnologia"}
+ABAS = {
+    "geral": "Visão geral",
+    "mercado": "Mercado e empresas",
+    "mapa": "Municípios e tecnologia",
+    "achados": "Principais achados",
+    "expandir": "Onde expandir",
+}
 aba_inicial = ABAS.get(st.query_params.get("aba", ""), "Visão geral")  # ex.: ?aba=mapa abre direto o mapa
-visao, mercado, territorio = st.tabs(list(ABAS.values()), default=aba_inicial)
+visao, mercado, territorio, aba_achados, aba_expandir = st.tabs(list(ABAS.values()), default=aba_inicial)
 
 # ---------------- visão geral ----------------
 with visao:
@@ -423,7 +459,7 @@ with mercado:
             cabecalho("Porte das prestadoras", "Grandes operadoras x provedores de pequeno porte.")
             rosca(c.participacao(df_mes, "porte"), "porte", [MARINHO, VERDE], 220)
         with st.container(key="card_concentracao"):
-            hhi = int(((c.participacao(df_mes, "empresa", topo=10_000)["participacao"] * 100) ** 2).sum())
+            hhi = int(c.hhi(df_mes))
             nivel = "baixa" if hhi < 1500 else "moderada" if hhi < 2500 else "alta"
             cabecalho("Concentração do mercado", "Índice Herfindahl-Hirschman (HHI), de 0 a 10.000.")
             st.markdown(
@@ -480,34 +516,19 @@ with territorio:
         )
         campo, fmt, esquema = metricas[escolha or "% fibra"]
         tabela_mapa = ranking.merge(df_todo[["municipio", "codigo_ibge"]].drop_duplicates(), on="municipio")
-        mapa = (
-            alt.Chart(alt.Data(values=malha))
-            .mark_geoshape(stroke="#FFFFFF", strokeWidth=0.6)
-            .transform_lookup(
-                lookup="properties.codarea",
-                from_=alt.LookupData(
-                    tabela_mapa,
-                    "codigo_ibge",
-                    ["municipio", "acessos", "pct_fibra", "por_100_hab", "velocidade_media"],
-                ),
-            )
-            .encode(
-                color=alt.Color(
-                    f"{campo}:Q",
-                    scale=alt.Scale(scheme=esquema),
-                    legend=alt.Legend(orient="bottom", title=None, format=fmt, gradientLength=240),
-                ),
-                tooltip=[
-                    alt.Tooltip("municipio:N", title="Município"),
-                    alt.Tooltip("acessos:Q", title="Acessos", format=",.0f"),
-                    alt.Tooltip("pct_fibra:Q", title="% fibra", format=".1%"),
-                    alt.Tooltip("por_100_hab:Q", title="Por 100 hab.", format=".1f"),
-                    alt.Tooltip("velocidade_media:Q", title="Velocidade (Mbps)", format=".0f"),
-                ],
-            )
-            .project("mercator", center=[-40.65, -19.62], scale=6400)
+        mapa_municipios(
+            tabela_mapa,
+            campo,
+            fmt,
+            esquema,
+            [
+                alt.Tooltip("municipio:N", title="Município"),
+                alt.Tooltip("acessos:Q", title="Acessos", format=",.0f"),
+                alt.Tooltip("pct_fibra:Q", title="% fibra", format=".1%"),
+                alt.Tooltip("por_100_hab:Q", title="Por 100 hab.", format=".1f"),
+                alt.Tooltip("velocidade_media:Q", title="Velocidade (Mbps)", format=".0f"),
+            ],
         )
-        grafico(mapa, 470)
     with dir_:
         with st.container(key="card_meio"):
             cabecalho("Meio de acesso", "Tecnologia física que leva a internet até o cliente.")
@@ -535,6 +556,90 @@ with territorio:
                     "% fibra", format="percent", min_value=0, max_value=1
                 ),
                 "velocidade_media": st.column_config.NumberColumn("Velocidade (Mbps)", format="%.0f"),
+            },
+        )
+
+mes_ref, lista_achados, indice = analise()
+codigos = df_todo[["municipio", "codigo_ibge"]].drop_duplicates()
+
+# ---------------- principais achados ----------------
+with aba_achados:
+    st.markdown(
+        f'<p class="subtitulo">Números calculados agora, sobre todo o ES em <b>{c.rotulo(mes_ref, False)}</b> '
+        "(último mês com dados completos), com dados abertos da Anatel e do IBGE. Os filtros da barra lateral "
+        "não se aplicam a esta aba.</p>",
+        unsafe_allow_html=True,
+    )
+    for linha in range(0, len(lista_achados), 2):
+        for coluna, a in zip(st.columns(2, gap="medium"), lista_achados[linha : linha + 2], strict=False):
+            with coluna, st.container(key=f"card_achado_{linha}_{a['titulo'][:12]}"):
+                st.markdown(
+                    f'<p class="titulo">{a["titulo"]}</p>'
+                    f'<div class="valor">{a["numero"]}</div>'
+                    f'<p class="subtitulo">{a["texto"]}</p>'
+                    f'<p class="achado-acao"><b>O que fazer:</b> {a["recomendacao"]}</p>',
+                    unsafe_allow_html=True,
+                )
+
+# ---------------- onde expandir ----------------
+with aba_expandir:
+    pesos = " · ".join(
+        f"{nome} {int(c.PESOS_OPORTUNIDADE[chave] * 100)}%"
+        for chave, nome in [
+            ("penetracao_baixa", "poucos acessos por habitante"),
+            ("fibra_baixa", "pouca fibra"),
+            ("crescimento", "crescimento em 12 meses"),
+            ("concorrencia", "mercado pouco concentrado"),
+        ]
+    )
+    st.markdown(
+        '<div class="aviso"><b>Indicador exploratório, não é recomendação de investimento.</b> '
+        "Combina só dados públicos da Anatel e a população do IBGE; não considera custo de rede, renda, "
+        "relevo nem planos das concorrentes.</div>",
+        unsafe_allow_html=True,
+    )
+    esq, dir_ = st.columns([5, 7], gap="medium")
+    with esq, st.container(key="card_mapa_indice"):
+        cabecalho(
+            "Índice de oportunidade por município",
+            f"0 a 100, {c.rotulo(mes_ref, False)}. Pesos: {pesos}. Cada critério vira nota de 0 a 100 "
+            "pela posição do município entre os 78.",
+        )
+        mapa_municipios(
+            indice.merge(codigos, on="municipio"),
+            "indice",
+            ".0f",
+            "oranges",
+            [
+                alt.Tooltip("municipio:N", title="Município"),
+                alt.Tooltip("posicao:Q", title="Posição"),
+                alt.Tooltip("indice:Q", title="Índice", format=".0f"),
+                alt.Tooltip("pct_fibra:Q", title="% fibra", format=".1%"),
+                alt.Tooltip("por_100_hab:Q", title="Por 100 hab.", format=".1f"),
+                alt.Tooltip("hhi:Q", title="HHI", format=",.0f"),
+                alt.Tooltip("crescimento_12m:Q", title="Crescimento 12 meses", format="+.1%"),
+            ],
+        )
+    with dir_, st.container(key="card_top_indice"):
+        cabecalho("Top 20", "Ordenado pelo índice. Clique no cabeçalho para reordenar.")
+        top20 = indice.head(20)[
+            ["posicao", "municipio", "indice", "pct_fibra", "por_100_hab", "hhi", "crescimento_12m"]
+        ]
+        st.dataframe(
+            top20.assign(pct_fibra=top20["pct_fibra"] * 100, crescimento_12m=top20["crescimento_12m"] * 100),
+            hide_index=True,
+            width="stretch",
+            height=738,
+            column_config={
+                "posicao": st.column_config.NumberColumn("#", width=32),
+                "municipio": st.column_config.TextColumn("Município", width=150),
+                "indice": st.column_config.ProgressColumn(
+                    "Índice", format="%.0f", min_value=0, max_value=100, width=95
+                ),
+                "pct_fibra": st.column_config.NumberColumn("% fibra", format="%.0f%%", width=60),
+                "por_100_hab": st.column_config.NumberColumn("/100 hab.", format="%.1f", width=75),
+                "hhi": st.column_config.NumberColumn("HHI", format="%.0f", width=55),
+                "crescimento_12m": st.column_config.NumberColumn("12 meses", format="%+.0f%%", width=70),
             },
         )
 
