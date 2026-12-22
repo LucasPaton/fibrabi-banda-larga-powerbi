@@ -14,7 +14,7 @@ import pandas as pd
 from etl.config import MODELO, RAIZ
 
 DOCS = RAIZ / "docs"
-AZUL, VERDE, CINZA = "#1F4E79", "#2A9D8F", "#8D99AE"
+AZUL, VERDE, CINZA = "#1E4D7B", "#0F766E", "#94A3B8"
 
 
 def carregar() -> pd.DataFrame:

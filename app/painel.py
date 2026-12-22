@@ -14,10 +14,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # permite impor
 
 from app import calculos as c
 
-# Paleta: azul-marinho (marca), verde-água (fibra), cinzas levemente azulados.
-MARINHO, AZUL, VERDE, VERDE_CLARO = "#0F2742", "#1F4E79", "#2A9D8F", "#99D5CC"
-TEXTO, TEXTO_2, TEXTO_3, LINHA, FUNDO = "#0F172A", "#475569", "#94A3B8", "#E2E8F0", "#F4F6FA"
-CATEGORIAS = [AZUL, VERDE, "#E9C46A", "#E76F51", "#8D99AE", "#6D597A"]
+# Paleta do tema FibraBI (a mesma do banner): marinho, turquesa para fibra e um único destaque âmbar.
+# Fundo claro para leitura dos dados; o turquesa escuro (#0F766E) é o que passa AA sobre branco.
+MARINHO, AZUL, VERDE, TURQUESA, AMBAR = "#10263D", "#1E4D7B", "#0F766E", "#5EEAD4", "#D97706"
+TEXTO, TEXTO_2, TEXTO_3, LINHA, FUNDO = "#0F172A", "#475569", "#64748B", "#E2E8F0", "#F4F6FA"
+CATEGORIAS = [AZUL, VERDE, AMBAR, "#6B93BA", "#94A3B8", "#14B8A6"]
+# Escalas dos mapas, do claro ao escuro, só com as cores do tema.
+ESCALA_FIBRA = ["#CCFBF1", "#5EEAD4", "#14B8A6", "#0F766E"]
+ESCALA_MARINHO = ["#E0E9F2", "#93B1CE", "#1E4D7B", "#10263D"]
+ESCALA_AMBAR = ["#FEF3C7", "#FBBF24", "#D97706", "#92400E"]
+# Fibras ondulando no fundo do cabeçalho, como no banner do README.
+_ONDAS = "".join(
+    f'<path d="M0 {y} C 180 {y - 60}, 340 {y + 80}, 600 {y + 10}" fill="none" stroke="%235EEAD4" '
+    f'stroke-opacity="{op}" stroke-width="2"/>'
+    for y, op in zip(range(20, 320, 34), [0.2, 0.32, 0.45, 0.2, 0.32, 0.45, 0.2, 0.32, 0.45], strict=True)
+)
+FUNDO_HERO = f'url(\'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" preserveAspectRatio="none">{_ONDAS}</svg>\')'
 
 st.set_page_config(page_title="FibraBI · banda larga fixa no ES", page_icon="📶", layout="wide")
 
@@ -32,22 +44,25 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 .block-container {{ padding: 24px 32px 48px; max-width: 1320px; }}
 section[data-testid="stSidebar"] {{ background: #FFFFFF; border-right: 1px solid {LINHA}; }}
 
-.hero {{ background: linear-gradient(120deg, {MARINHO} 0%, {AZUL} 55%, {VERDE} 140%);
-         border-radius: 16px; padding: 32px; color: #FFFFFF; margin-bottom: 24px;
-         box-shadow: 0 10px 15px rgba(15,39,66,.15); }}
+.hero {{ background: linear-gradient(90deg, {MARINHO} 45%, rgba(16,38,61,0) 85%), {FUNDO_HERO} right / 60% 100% no-repeat,
+         {MARINHO}; border-radius: 16px; padding: 32px; color: #F1F5F9; margin-bottom: 24px;
+         box-shadow: 0 10px 15px rgba(16,38,61,.15); }}
 .hero .marca {{ font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
-                color: {VERDE_CLARO}; }}
-.hero h1 {{ font-size: 36px; line-height: 1.1; font-weight: 700; margin: 8px 0; color: #FFFFFF; padding: 0; }}
-.hero p {{ font-size: 16px; line-height: 1.5; color: #CBD5E1; margin: 0; max-width: 680px; }}
+                color: {TURQUESA}; }}
+.hero h1 {{ font-size: 32px; line-height: 1.15; font-weight: 700; margin: 8px 0; color: #F1F5F9; padding: 0; }}
+.hero p {{ font-size: 16px; line-height: 1.6; color: #9DB2C7; margin: 0; max-width: 680px; }}
 .pilulas {{ display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }}
-.pilula {{ background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); border-radius: 999px;
-           padding: 4px 12px; font-size: 12px; color: #E2E8F0; }}
+.pilula {{ background: {MARINHO}; border: 1px solid rgba(94,234,212,.45); border-radius: 999px;
+           padding: 4px 12px; font-size: 12px; color: #F1F5F9; }}
+.pilula b {{ color: {TURQUESA}; font-weight: 600; }}
 
 .aviso {{ background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; border-radius: 12px;
           padding: 12px 16px; font-size: 14px; margin-bottom: 24px; }}
 
 .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px;
          margin-bottom: 24px; }}
+@media (min-width: 1100px) {{ .kpis {{ grid-template-columns: 1.5fr repeat(4, 1fr); }} }}
+.kpi .rodape span {{ white-space: nowrap; }}
 .kpi {{ background: #FFFFFF; border: 1px solid {LINHA}; border-radius: 12px; padding: 16px 16px 12px;
         box-shadow: 0 1px 2px rgba(15,23,42,.05); }}
 .kpi .rotulo {{ font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
@@ -75,10 +90,12 @@ section[data-testid="stSidebar"] {{ background: #FFFFFF; border-right: 1px solid
 [data-testid="stTab"][aria-selected="true"] p {{ color: #FFFFFF; }}
 
 .lateral-marca {{ font-size: 20px; font-weight: 700; color: {MARINHO}; }}
+.lateral-marca span {{ color: {VERDE}; }}
 .lateral-texto {{ font-size: 12px; line-height: 1.5; color: {TEXTO_2}; }}
-.achado-acao {{ font-size: 14px; line-height: 1.5; color: {TEXTO}; background: #F0FAF8;
+.achado-acao {{ font-size: 14px; line-height: 1.5; color: {TEXTO}; background: #F0FDFA;
                 border-left: 3px solid {VERDE}; border-radius: 0 8px 8px 0; padding: 8px 12px; margin: 0; }}
-.rodape-pagina {{ font-size: 12px; color: {TEXTO_3}; margin-top: 32px; }}
+.rodape-pagina {{ font-size: 12px; color: {TEXTO_2}; margin-top: 32px; }}
+.rodape-pagina a {{ color: {VERDE}; }}
 </style>
 """,
     unsafe_allow_html=True,
@@ -216,7 +233,7 @@ def rosca(tabela, campo, cores, altura):
     )
 
 
-def mapa_municipios(tabela, campo, fmt, esquema, tooltip, altura=470):
+def mapa_municipios(tabela, campo, fmt, escala, tooltip, altura=470):
     """Mapa coroplético dos municípios; `tabela` precisa de codigo_ibge e das colunas do tooltip."""
     colunas = [t.shorthand.split(":")[0] for t in tooltip]
     grafico(
@@ -226,7 +243,7 @@ def mapa_municipios(tabela, campo, fmt, esquema, tooltip, altura=470):
         .encode(
             color=alt.Color(
                 f"{campo}:Q",
-                scale=alt.Scale(scheme=esquema),
+                scale=alt.Scale(range=escala),
                 legend=alt.Legend(orient="bottom", title=None, format=fmt, gradientLength=240),
             ),
             tooltip=tooltip,
@@ -255,7 +272,7 @@ meses = sorted(df_todo["mes"].unique())
 
 # ---------------- barra lateral ----------------
 with st.sidebar:
-    st.markdown('<div class="lateral-marca">📶 FibraBI</div>', unsafe_allow_html=True)
+    st.markdown('<div class="lateral-marca">Fibra<span>BI</span></div>', unsafe_allow_html=True)
     st.markdown(
         '<p class="lateral-texto">Acessos de banda larga fixa no Espírito Santo, com dados abertos da Anatel.</p>',
         unsafe_allow_html=True,
@@ -298,10 +315,10 @@ st.markdown(
   <p>Quantos acessos existem, quem domina o mercado, quanto já é fibra óptica e onde a internet fixa
      chega mais, município por município.</p>
   <div class="pilulas">
-    <span class="pilula">📅 {c.rotulo(mes, False)}</span>
-    <span class="pilula">📍 {recorte}</span>
-    <span class="pilula">🏢 {ind["empresas"]} empresas informantes</span>
-    <span class="pilula">Fonte: Anatel · IBGE</span>
+    <span class="pilula"><b>Mês</b> {c.rotulo(mes, False)}</span>
+    <span class="pilula"><b>Recorte</b> {recorte}</span>
+    <span class="pilula"><b>{ind["empresas"]}</b> empresas informantes</span>
+    <span class="pilula"><b>Fonte</b> Anatel · IBGE</span>
   </div>
 </div>
 """,
@@ -364,8 +381,8 @@ with visao:
         gradiente = alt.Gradient(
             gradient="linear",
             stops=[
-                alt.GradientStop(color="rgba(31,78,121,0.25)", offset=0),
-                alt.GradientStop(color="rgba(31,78,121,0)", offset=1),
+                alt.GradientStop(color="rgba(30,77,123,0.25)", offset=0),
+                alt.GradientStop(color="rgba(30,77,123,0)", offset=1),
             ],
             x1=1,
             x2=1,
@@ -391,7 +408,7 @@ with visao:
         )
         marca = (
             alt.Chart(pd.DataFrame({"rotulo": [c.rotulo(mes)]}))
-            .mark_rule(color=MARINHO, strokeDash=[4, 4])
+            .mark_rule(color=AMBAR, strokeDash=[4, 4], strokeWidth=1.5)
             .encode(x=x)
         )
         grafico(area + linha + guia + marca, 320)
@@ -433,7 +450,7 @@ with visao:
         )
     with dir_, st.container(key="card_tipo"):
         cabecalho("Quem contrata", f"Acessos por tipo de cliente em {c.rotulo(mes, False)}.")
-        rosca(c.participacao(df_mes, "tipo_pessoa"), "tipo_pessoa", [AZUL, VERDE_CLARO], 240)
+        rosca(c.participacao(df_mes, "tipo_pessoa"), "tipo_pessoa", [AZUL, TURQUESA], 240)
 
 # ---------------- mercado ----------------
 with mercado:
@@ -450,14 +467,14 @@ with mercado:
         )
         cor = alt.Color(
             "destaque:N",
-            scale=alt.Scale(domain=["Líder", "Outras", "Demais"], range=[MARINHO, AZUL, "#CBD5E1"]),
+            scale=alt.Scale(domain=["Líder", "Outras", "Demais"], range=[MARINHO, "#6B93BA", "#CBD5E1"]),
             legend=None,
         )
         barras_rotuladas(part, "empresa", cor, 380)
     with dir_:
         with st.container(key="card_porte"):
             cabecalho("Porte das prestadoras", "Grandes operadoras x provedores de pequeno porte.")
-            rosca(c.participacao(df_mes, "porte"), "porte", [MARINHO, VERDE], 220)
+            rosca(c.participacao(df_mes, "porte"), "porte", [MARINHO, TURQUESA], 220)
         with st.container(key="card_concentracao"):
             hhi = int(c.hhi(df_mes))
             nivel = "baixa" if hhi < 1500 else "moderada" if hhi < 2500 else "alta"
@@ -501,9 +518,9 @@ with mercado:
 with territorio:
     ranking = c.municipios(df_mes)
     metricas = {
-        "% fibra": ("pct_fibra", ".0%", "greens"),
-        "Acessos por 100 hab.": ("por_100_hab", ".0f", "blues"),
-        "Velocidade média": ("velocidade_media", ".0f", "purples"),
+        "% fibra": ("pct_fibra", ".0%", ESCALA_FIBRA),
+        "Acessos por 100 hab.": ("por_100_hab", ".0f", ESCALA_MARINHO),
+        "Velocidade média": ("velocidade_media", ".0f", ESCALA_MARINHO),
     }
     esq, dir_ = st.columns([3, 2], gap="medium")
     with esq, st.container(key="card_mapa"):
@@ -514,13 +531,13 @@ with territorio:
         escolha = st.segmented_control(
             "Cor do mapa", list(metricas), default="% fibra", label_visibility="collapsed"
         )
-        campo, fmt, esquema = metricas[escolha or "% fibra"]
+        campo, fmt, escala = metricas[escolha or "% fibra"]
         tabela_mapa = ranking.merge(df_todo[["municipio", "codigo_ibge"]].drop_duplicates(), on="municipio")
         mapa_municipios(
             tabela_mapa,
             campo,
             fmt,
-            esquema,
+            escala,
             [
                 alt.Tooltip("municipio:N", title="Município"),
                 alt.Tooltip("acessos:Q", title="Acessos", format=",.0f"),
@@ -609,7 +626,7 @@ with aba_expandir:
             indice.merge(codigos, on="municipio"),
             "indice",
             ".0f",
-            "oranges",
+            ESCALA_AMBAR,
             [
                 alt.Tooltip("municipio:N", title="Município"),
                 alt.Tooltip("posicao:Q", title="Posição"),
