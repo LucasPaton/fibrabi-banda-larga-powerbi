@@ -3,6 +3,7 @@
 Rodar: streamlit run app/painel.py
 """
 
+import importlib
 import sys
 from pathlib import Path
 
@@ -13,6 +14,9 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # permite importar etl/ e app/
 
 from app import calculos as c
+
+# O Streamlit Cloud relê este arquivo a cada push, mas mantém módulos já importados em memória.
+c = importlib.reload(c)
 
 # Paleta do tema FibraBI (a mesma do banner): marinho, turquesa para fibra e um único destaque âmbar.
 # Fundo claro para leitura dos dados; o turquesa escuro (#0F766E) é o que passa AA sobre branco.
