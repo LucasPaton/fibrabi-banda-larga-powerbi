@@ -124,16 +124,20 @@ def construir(es: pd.DataFrame, brasil: pd.DataFrame, municipios: pd.DataFrame) 
     }
 
 
-def gerar(pasta_amostra=AMOSTRA, pasta_saida=MODELO) -> dict[str, pd.DataFrame]:
-    es = ler_es(pasta_amostra)
+def tabelas(pasta_amostra=AMOSTRA) -> dict[str, pd.DataFrame]:
+    """Monta o modelo em memória a partir da amostra versionada."""
     brasil = pd.read_csv(pasta_amostra / "brasil_uf_mes.csv")
     municipios = pd.read_csv(pasta_amostra / "ibge_municipios_es.csv", dtype={"codigo_ibge": str})
-    tabelas = construir(es, brasil, municipios)
+    return construir(ler_es(pasta_amostra), brasil, municipios)
+
+
+def gerar(pasta_amostra=AMOSTRA, pasta_saida=MODELO) -> dict[str, pd.DataFrame]:
+    tabelas_ = tabelas(pasta_amostra)
     pasta_saida.mkdir(parents=True, exist_ok=True)
-    for nome, tabela in tabelas.items():
+    for nome, tabela in tabelas_.items():
         tabela.to_csv(pasta_saida / f"{nome}.csv", index=False, encoding="utf-8", date_format="%Y-%m-%d")
         print(f"{nome}: {len(tabela)} linhas")
-    return tabelas
+    return tabelas_
 
 
 if __name__ == "__main__":
