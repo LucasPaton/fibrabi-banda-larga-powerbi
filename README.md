@@ -43,7 +43,7 @@ O índice de oportunidade (0 a 100) combina pouca penetração (30%), pouca fibr
 - **SQL de negócio em DuckDB:** CTEs e funções de janela (`LAG`, `RANK`, `NTILE`, `QUALIFY`, somas acumuladas).
 - **Painel web em Streamlit** com mapa coroplético, cinco abas e cálculos separados da interface.
 - **Análise com recomendação:** seis achados e um índice de oportunidade por município.
-- **Automação:** CI com lint, pipeline e 19 testes; atualização mensal dos dados pelo GitHub Actions.
+- **Automação:** CI com lint, pipeline e 20 testes; atualização mensal dos dados pelo GitHub Actions.
 
 ## Arquitetura
 
@@ -153,7 +153,7 @@ O painel monta o modelo direto da amostra versionada (não precisa rodar o `etl.
 
 ## Testes e CI
 
-`pytest` (19 testes) roda o ETL sobre a amostra versionada e verifica:
+`pytest` (20 testes) roda o ETL sobre a amostra versionada e verifica:
 
 - chaves únicas em todas as dimensões e grão único na fato;
 - nenhuma linha da fato sem dimensão correspondente;
